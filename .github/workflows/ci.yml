@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        godot: ["4.5.1", "4.6.1"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ matrix.godot }}
+          use-dotnet: false
+      - name: Import project
+        run: godot --headless --path . --import || true
+      - name: Run tests
+        run: godot --headless --path . -s test/run_tests.gd

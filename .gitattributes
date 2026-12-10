@@ -1,0 +1,6 @@
+# Keep the Asset Library download to the addon only
+/test export-ignore
+/.github export-ignore
+/project.godot export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore
