@@ -14,6 +14,7 @@ Everything below is additive; existing setups keep working. Ingest protocol: no 
 - **`before_send(entry) -> Dictionary | null`**, **`flush_on_error`** (send errors straight away and keep the queue on disk), and `await AppLogs.flush()` now waits for in-flight sends.
 - `error_occurred` is also emitted when the key or endpoint is missing.
 - **Web.** Window errors, failed asset loads and unhandled rejections are forwarded (`capture_web_errors`); on `pagehide` queued logs are delivered with `fetch(keepalive)`; the browser user agent is reported.
+- `app_id` (`applogs/app_id`): sent as `x-app-id` so an API key can be restricted to your bundle id (native builds have no browser Origin).
 - `APPLOGS_ENABLE_IN_EDITOR=1` turns the SDK on for headless runs through the editor binary.
 
 ## 0.1.0

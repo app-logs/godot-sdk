@@ -46,6 +46,9 @@ var max_queue_size := 2000
 var max_logs_per_second := 50
 var persist_offline := true
 var request_timeout := 15.0
+## Sent as the x-app-id header. Native builds have no browser Origin, so a key
+## restricted to app ids (API Keys tab) matches on this, e.g. your bundle id.
+var app_id := ""
 ## Release identification, sent as first-class metadata (release, build, commit).
 ## `release` falls back to application/config/version.
 var release := ""
@@ -121,7 +124,7 @@ func _ready() -> void:
 ## Apply options from a Dictionary and start. Keys match the property names:
 ## api_key, endpoint, min_level, capture_output, enable_in_editor, batch_size,
 ## flush_interval, max_retries, retry_delay, max_queue_size, max_logs_per_second,
-## persist_offline, release, build, commit, breadcrumbs, context_provider,
+## persist_offline, app_id, release, build, commit, breadcrumbs, context_provider,
 ## before_send, flush_on_error, dedupe_window, max_logs_per_session,
 ## report_previous_crash, capture_web_errors.
 func configure(options: Dictionary) -> void:
@@ -317,6 +320,7 @@ func _load_settings() -> void:
 	flush_interval = _setting("applogs/flush_interval", flush_interval)
 	max_logs_per_second = _setting("applogs/max_logs_per_second", max_logs_per_second)
 	persist_offline = _setting("applogs/persist_offline", persist_offline)
+	app_id = _setting("applogs/app_id", app_id)
 	release = _setting("applogs/release", release)
 	build = _setting("applogs/build", build)
 	commit = _setting("applogs/commit", commit)
@@ -654,6 +658,8 @@ func _resolve_ingest_url() -> String:
 
 func _request(url: String, body: String) -> Dictionary:
 	var headers := PackedStringArray(["Content-Type: application/json", "x-api-key: " + api_key])
+	if app_id != "":
+		headers.append("x-app-id: " + app_id)
 	if not OS.has_feature("web"):
 		headers.append("User-Agent: app-logs.com Godot SDK/" + VERSION)
 	var err := _http.request(url, headers, HTTPClient.METHOD_POST, body)

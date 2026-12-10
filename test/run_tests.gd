@@ -308,6 +308,18 @@ func _run() -> void:
 			abnormal += 1
 	check(abnormal == 1, "a clean stop is not reported as a crash")
 
+	# --- app id header
+	applogs.stop()
+	applogs.configure({"api_key": "test-key-123", "endpoint": "http://127.0.0.1:%d/endpoint" % PORT, "enable_in_editor": true, "app_id": "com.studio.game", "report_previous_crash": false})
+	applogs._ingest_url = ""
+	applogs.info("app id check")
+	await applogs.flush()
+	var with_id := false
+	for r in requests:
+		if r.headers.get("x-app-id", "") == "com.studio.game":
+			with_id = true
+	check(with_id, "x-app-id header sent when app_id is set")
+
 	# --- configuration errors are signalled
 	var seen := []
 	var bad: Node = Node.new()

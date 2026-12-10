@@ -15,6 +15,7 @@ const SETTINGS := [
 	{"name": "applogs/flush_interval", "type": TYPE_FLOAT, "default": 5.0, "hint": PROPERTY_HINT_RANGE, "hint_string": "0.5,60,0.5,suffix:s"},
 	{"name": "applogs/max_logs_per_second", "type": TYPE_INT, "default": 50, "hint": PROPERTY_HINT_RANGE, "hint_string": "0,1000,1"},
 	{"name": "applogs/persist_offline", "type": TYPE_BOOL, "default": true, "hint": PROPERTY_HINT_NONE, "hint_string": ""},
+	{"name": "applogs/app_id", "type": TYPE_STRING, "default": "", "hint": PROPERTY_HINT_NONE, "hint_string": ""},
 	{"name": "applogs/release", "type": TYPE_STRING, "default": "", "hint": PROPERTY_HINT_NONE, "hint_string": ""},
 	{"name": "applogs/build", "type": TYPE_STRING, "default": "", "hint": PROPERTY_HINT_NONE, "hint_string": ""},
 	{"name": "applogs/commit", "type": TYPE_STRING, "default": "", "hint": PROPERTY_HINT_NONE, "hint_string": ""},
