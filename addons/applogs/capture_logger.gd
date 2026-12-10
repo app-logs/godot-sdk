@@ -17,14 +17,37 @@ func _log_error(function: String, file: String, line: int, code: String, rationa
 	var level := "warn" if error_type == ERROR_TYPE_WARNING else "error"
 	var text := rationale if rationale != "" else code
 	var details := {"file": file, "line": line, "function": function}
-	if error_type == ERROR_TYPE_SCRIPT:
-		details["kind"] = "script"
-	elif error_type == ERROR_TYPE_SHADER:
-		details["kind"] = "shader"
+	# Engine fields kept separate: the message alone merges them.
+	if rationale != "":
+		details["rationale"] = rationale
+	if code != "":
+		details["code"] = code
+	match error_type:
+		ERROR_TYPE_ERROR:
+			details["error_type"] = "error"
+		ERROR_TYPE_WARNING:
+			details["error_type"] = "warning"
+		ERROR_TYPE_SCRIPT:
+			details["error_type"] = "script"
+			details["kind"] = "script"
+		ERROR_TYPE_SHADER:
+			details["error_type"] = "shader"
+			details["kind"] = "shader"
 	var frames: Array[String] = []
+	var structured: Array[Dictionary] = []
 	for bt in script_backtraces:
-		if bt != null and not bt.is_empty():
-			frames.append(bt.format())
+		if bt == null or bt.is_empty():
+			continue
+		frames.append(bt.format())
+		if structured.is_empty():
+			for i in bt.get_frame_count():
+				structured.append({
+					"function": bt.get_frame_function(i),
+					"file": bt.get_frame_file(i),
+					"line": bt.get_frame_line(i),
+				})
 	if not frames.is_empty():
 		details["stack"] = "\n".join(frames)
+	if not structured.is_empty():
+		details["frames"] = structured
 	sink.call(level, text, details)

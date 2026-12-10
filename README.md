@@ -39,6 +39,14 @@ func _ready() -> void:
 
 You can also set the `APPLOGS_API_KEY` and `APPLOGS_ENDPOINT` environment variables (they win over Project Settings), which is handy for local development and CI.
 
+**Settings in CI.** Godot drops empty settings from `project.godot` when the editor saves it, so a step that fills `api_key=""` finds nothing to replace. Insert the line under the section instead, and keep the key in your CI secrets:
+
+```bash
+sed -i '/^\[applogs\]/a api_key="'"$APPLOGS_API_KEY"'"' project.godot
+```
+
+**Headless runs.** `godot --headless -s test.gd` through the editor binary counts as an editor run (`OS.has_feature("editor")`), so the SDK stays off. Set `APPLOGS_ENABLE_IN_EDITOR=1` or `enable_in_editor` to send from it; export-template builds are never treated as the editor.
+
 > **About your API key.** A key shipped inside a game can be extracted by players. Use a dedicated key per game, never reuse a key from a server project, and revoke it from the dashboard if it leaks. Avoid committing real keys: use the environment variables above in development.
 
 ## Use
@@ -116,3 +124,19 @@ The tests start a mock AppLogs server inside Godot, so they need no network.
 ## License
 
 MIT
+
+## Debugging helpers (0.2)
+
+```gdscript
+AppLogs.configure({"release": "2.14.0", "build": 87, "commit": "ab12cd3"})
+AppLogs.set_user({"id": "p_123"})                 # opaque id, never a name or e-mail
+AppLogs.breadcrumb("opened shop", {"tab": "cards"})  # attached to the next warn/error/fatal
+AppLogs.context_provider = func() -> Dictionary:  # read at the moment of an error
+	return {"screen": current_screen, "fps": Engine.get_frames_per_second()}
+AppLogs.before_send = func(entry: Dictionary) -> Variant:
+	return null if str(entry.message).contains("password") else entry
+```
+
+Threads: the engine may log from any thread, so `set_context`, `add_context`, `breadcrumb` and the capture path are all guarded by one mutex. `context_provider` and `before_send` run on the thread that created the log; keep them quick and thread-safe.
+
+**Web exports.** To also catch errors that happen before the engine starts, add this to your HTML shell: `<script>window.__applogsErrors=[];addEventListener('error',function(e){__applogsErrors.push({message:String(e.message),kind:'js',source:e.filename||'',line:e.lineno||0})},true)</script>`. The SDK forwards whatever is in `window.__applogsErrors` once it starts.

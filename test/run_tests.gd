@@ -195,6 +195,129 @@ func _run() -> void:
 		longest = maxi(longest, str(b.message).length())
 	check(longest <= 10000, "messages truncated to 10000 chars")
 
+	# --- release, user, device
+	applogs.configure({"api_key": "test-key-123", "endpoint": "http://127.0.0.1:%d/endpoint" % PORT, "enable_in_editor": true, "max_logs_per_second": 0, "min_level": "info", "release": "2.14.0", "build": 87, "commit": "ab12cd3", "report_previous_crash": false})
+	applogs.set_user({"id": "p_123"})
+	applogs.info("release info")
+	applogs.warn("release warn")
+	await applogs.flush()
+	e = find_entry("release warn")
+	check(not e.is_empty() and e.metadata.release == "2.14.0" and e.metadata.build == 87 and e.metadata.commit == "ab12cd3", "release, build, commit are first-class")
+	check(not e.is_empty() and e.metadata.user.id == "p_123", "user id sent")
+	check(not e.is_empty() and e.metadata.has("device") and e.metadata.device.has("os_version"), "device block on warn")
+	check(not find_entry("release info").is_empty() and not find_entry("release info").metadata.has("device"), "no device block on info")
+
+	# --- breadcrumbs: kept below min_level, attached at warn and above only
+	applogs.min_level = "warn"
+	applogs.breadcrumb("opened shop", {"tab": "cards"})
+	applogs.info("sub-level info one")
+	applogs.debug("sub-level debug")
+	applogs.error("crumb error")
+	await applogs.flush()
+	e = find_entry("crumb error")
+	var crumb_text := JSON.stringify(e.get("metadata", {}).get("breadcrumbs", []))
+	check(find_entry("sub-level info one").is_empty(), "info below min_level is not sent")
+	check(crumb_text.contains("opened shop") and crumb_text.contains("sub-level info one") and crumb_text.contains("sub-level debug"), "breadcrumbs include events below min_level")
+	check(not crumb_text.contains("crumb error"), "a log is not its own breadcrumb")
+	applogs.min_level = "info"
+
+	# --- live context provider
+	applogs.context_provider = func() -> Dictionary: return {"screen": "menu", "fps": 60}
+	applogs.error("provider error")
+	await applogs.flush()
+	e = find_entry("provider error")
+	check(not e.is_empty() and e.metadata.context.live.screen == "menu", "context_provider merged into error logs")
+	applogs.warn("provider warn")
+	await applogs.flush()
+	check(not find_entry("provider warn").metadata.context.has("live"), "context_provider not called for warn")
+	applogs.context_provider = Callable()
+
+	# --- structured engine errors
+	e = find_entry("something broke")
+	check(not e.is_empty() and e.metadata.log_metadata.has("frames") and e.metadata.log_metadata.frames[0].has("function"), "structured stack frames")
+	check(not e.is_empty() and e.metadata.log_metadata.error_type == "error", "error_type sent separately")
+
+	# --- repeats are sent once with a count
+	var before := ingested().size()
+	for i in 6:
+		applogs.warn("same warning")
+	await applogs.flush()
+	var same := 0
+	for x in ingested():
+		if x.message == "same warning":
+			same += 1
+	e = find_entry("same warning")
+	check(same == 1 and e.metadata.log_metadata.repeat_count == 6, "repeats collapsed with repeat_count (%d sent)" % same)
+
+	# --- per-session cap
+	applogs.max_logs_per_session = 3
+	applogs._session_count = 0
+	applogs._cap_notified = false
+	for i in 6:
+		applogs.info("capped %d" % i)
+	await applogs.flush()
+	var capped := 0
+	for x in ingested():
+		if str(x.message).begins_with("capped "):
+			capped += 1
+	check(capped == 3 and not find_entry("session log cap reached").is_empty(), "max_logs_per_session caps the run (%d sent)" % capped)
+	applogs.max_logs_per_session = 0
+
+	# --- before_send
+	applogs.before_send = func(entry: Dictionary) -> Variant:
+		if str(entry.message).contains("secret"):
+			return null
+		entry.message = str(entry.message).replace("token", "[token]")
+		return entry
+	applogs.info("secret stuff")
+	applogs.info("my token here")
+	await applogs.flush()
+	check(find_entry("secret stuff").is_empty(), "before_send can drop a log")
+	check(not find_entry("my [token] here").is_empty(), "before_send can edit a log")
+	applogs.before_send = Callable()
+
+	# --- flush() waits for the batch in flight
+	applogs.info("race one")
+	applogs.flush()
+	await applogs.flush()
+	check(not applogs.get_status().sending, "flush() returns after the batch is done")
+
+	# --- flush_on_error sends without a flush call
+	applogs.flush_on_error = true
+	applogs.error("urgent error")
+	var urgent := await wait_for(func(): return not find_entry("urgent error").is_empty())
+	check(urgent, "flush_on_error sends errors straight away")
+	applogs.flush_on_error = false
+
+	# --- previous crash
+	applogs.stop()
+	var marker := FileAccess.open("user://applogs_session.json", FileAccess.WRITE)
+	marker.store_string(JSON.stringify({"session_id": "deadbeef", "state": "running", "updated_at": "2026-01-01T00:00:00.000Z", "context": {"screen": "boss"}, "breadcrumbs": [{"t": "x", "level": "info", "message": "last thing"}]}))
+	marker.close()
+	applogs.configure({"api_key": "test-key-123", "endpoint": "http://127.0.0.1:%d/endpoint" % PORT, "enable_in_editor": true, "max_logs_per_second": 0, "report_previous_crash": true})
+	await applogs.flush()
+	e = find_entry("Previous run ended abnormally")
+	check(not e.is_empty() and e.traceId == "deadbeef" and e.level == "error", "previous crash reported with the dead session id")
+	check(not e.is_empty() and JSON.stringify(e.metadata.breadcrumbs).contains("last thing") and e.metadata.context.screen == "boss", "previous crash carries its last context and breadcrumbs")
+	applogs.stop()
+	applogs.configure({"api_key": "test-key-123", "endpoint": "http://127.0.0.1:%d/endpoint" % PORT, "enable_in_editor": true, "report_previous_crash": true})
+	await applogs.flush()
+	var abnormal := 0
+	for x in ingested():
+		if str(x.message).begins_with("Previous run ended"):
+			abnormal += 1
+	check(abnormal == 1, "a clean stop is not reported as a crash")
+
+	# --- configuration errors are signalled
+	var seen := []
+	var bad: Node = Node.new()
+	bad.set_script(AppLogsScript)
+	root.add_child(bad)
+	bad.error_occurred.connect(func(message: String, _n: int): seen.append(message))
+	bad.configure({"api_key": "", "endpoint": ""})
+	check(seen.size() == 1 and str(seen[0]).contains("required"), "error_occurred emitted for missing key or endpoint")
+	bad.queue_free()
+
 	applogs.stop()
 	print("")
 	print("RESULT: %s (%d failure(s))" % ["OK" if failures == 0 else "FAILED", failures])

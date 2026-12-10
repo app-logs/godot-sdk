@@ -15,6 +15,15 @@ const SETTINGS := [
 	{"name": "applogs/flush_interval", "type": TYPE_FLOAT, "default": 5.0, "hint": PROPERTY_HINT_RANGE, "hint_string": "0.5,60,0.5,suffix:s"},
 	{"name": "applogs/max_logs_per_second", "type": TYPE_INT, "default": 50, "hint": PROPERTY_HINT_RANGE, "hint_string": "0,1000,1"},
 	{"name": "applogs/persist_offline", "type": TYPE_BOOL, "default": true, "hint": PROPERTY_HINT_NONE, "hint_string": ""},
+	{"name": "applogs/release", "type": TYPE_STRING, "default": "", "hint": PROPERTY_HINT_NONE, "hint_string": ""},
+	{"name": "applogs/build", "type": TYPE_STRING, "default": "", "hint": PROPERTY_HINT_NONE, "hint_string": ""},
+	{"name": "applogs/commit", "type": TYPE_STRING, "default": "", "hint": PROPERTY_HINT_NONE, "hint_string": ""},
+	{"name": "applogs/breadcrumbs", "type": TYPE_INT, "default": 20, "hint": PROPERTY_HINT_RANGE, "hint_string": "0,100,1"},
+	{"name": "applogs/flush_on_error", "type": TYPE_BOOL, "default": false, "hint": PROPERTY_HINT_NONE, "hint_string": ""},
+	{"name": "applogs/dedupe_window", "type": TYPE_FLOAT, "default": 10.0, "hint": PROPERTY_HINT_RANGE, "hint_string": "0,300,1,suffix:s"},
+	{"name": "applogs/max_logs_per_session", "type": TYPE_INT, "default": 0, "hint": PROPERTY_HINT_RANGE, "hint_string": "0,100000,1"},
+	{"name": "applogs/report_previous_crash", "type": TYPE_BOOL, "default": true, "hint": PROPERTY_HINT_NONE, "hint_string": ""},
+	{"name": "applogs/capture_web_errors", "type": TYPE_BOOL, "default": true, "hint": PROPERTY_HINT_NONE, "hint_string": ""},
 ]
 
 
